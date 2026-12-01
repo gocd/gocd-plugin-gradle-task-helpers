@@ -103,7 +103,7 @@ tasks.register('testSanityJar') {
 
   doLast {
     def outputs = tasks.jar.outputs.files
-    outputs.forEach { assert it.name.endsWithAny('.jar', '.jar.MD5', '.jar.SHA1', '.jar.SHA-256'), "Jar output unexpected $it" }
+    assert outputs.collect { it.name.substring(it.name.indexOf('.jar')) }.sort() == ['.jar', '.jar.SHA-256'], "Jar outputs unexpected ${outputs.files}"
 
     def jarFile = outputs.find { it.name.endsWith('.jar') }
 
