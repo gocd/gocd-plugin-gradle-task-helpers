@@ -14,59 +14,43 @@
  * limitations under the License.
  */
 
-static String gitRevision() {
-    def process = "git log -n 1 --format=%H".execute()
-    process.waitFor()
-    return process.text.stripIndent().trim()
-}
-
-static String distVersion() {
-    def process = "git rev-list HEAD --count".execute()
-    process.waitFor()
-    return process.text.stripIndent().trim()
-}
-
-static String getLastTag(boolean isExperimental) {
-    try {
-        def command = ["git", "describe", "--tags", "--abbrev=0"]
-        if (!isExperimental) {
-            command.add(command.size() - 1, '--match=*[^-exp]')
-        }
-
-        def process = command.join(" ").execute()
-        process.waitFor()
-        def result = process.text
-
-        return result.trim()
-    } catch (Exception e) {
-        return null
+String execGit(List<String> command, boolean ignoreFailure = false) {
+    def fullCommand = ["git"] + command
+    def result = providers.exec {
+        commandLine(fullCommand)
+        ignoreExitValue = true
     }
+    if (result.result.get().exitValue != 0) {
+        if (ignoreFailure) {
+            return null
+        }
+        throw new GradleException("Command ${fullCommand} failed: ${result.standardError.asText.get().trim()}")
+    }
+    return result.standardOutput.asText.get().stripIndent().trim()
 }
 
-interface Injected {
-  @Inject ExecOperations getExecOps()
+String gitRevision() {
+    return execGit(["log", "-n", "1", "--format=%H"])
+}
+
+String distVersion() {
+    return execGit(["rev-list", "HEAD", "--count"])
+}
+
+String getLastTag(boolean isExperimental) {
+    def command = ["describe", "--tags", "--abbrev=0"]
+    if (!isExperimental) {
+        command.add(command.size() - 1, '--match=*[^-exp]')
+    }
+    return execGit(command, true)
 }
 
 String getCommitsSinceLastTag(String from) {
-    def injected = project.objects.newInstance(Injected)
-    def hashStdOut = new ByteArrayOutputStream()
-    def hashErrorOutput = new ByteArrayOutputStream()
-    def commandToExecute = ["git", "log", "--no-merges", "--pretty=\"%h - %s\""]
+    def command = ["log", "--no-merges", "--pretty=\"%h - %s\""]
     if (from) {
-        commandToExecute.add("${from}..HEAD")
+        command.add("${from}..HEAD".toString())
     }
-
-    try {
-        injected.execOps.exec {
-            commandLine commandToExecute
-            standardOutput = hashStdOut
-            errorOutput = hashErrorOutput
-        }
-    } catch (Exception e) {
-        throw new GradleScriptException(hashErrorOutput.toString(), e)
-    }
-
-    return hashStdOut.toString().trim()
+    return execGit(command)
 }
 
 allprojects { eachProject ->

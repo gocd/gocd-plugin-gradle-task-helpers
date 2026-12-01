@@ -25,9 +25,9 @@
   ]
 
   static Map<String, String> SYMBOLS = [
-    CHECK_MARK  : "\u2714",
-    NEUTRAL_FACE: "\u0CA0_\u0CA0",
-    X_MARK      : "\u2718"
+    CHECK_MARK  : "✔",
+    NEUTRAL_FACE: "ಠ_ಠ",
+    X_MARK      : "✘"
   ]
 }
 
@@ -36,85 +36,80 @@ allprojects {
     maxParallelForks = 1
 
     testLogging {
-      def previousFailed = false
       exceptionFormat = 'full'
+    }
 
-      beforeSuite { suite ->
-        if (suite.name.startsWith("Test Run") || suite.name.startsWith("Gradle Worker")) return
+    addTestListener(new TestHelperListener())
+  }
+}
 
-        if (suite.parent != null && suite.className != null) {
-          println(TestHelperANSI.COLOR.ANSI_BOLD_WHITE + suite.name + TestHelperANSI.COLOR.ANSI_RESET)
-        }
-      }
+class TestHelperListener implements TestListener {
+  private boolean previousFailed = false
 
-      beforeTest {
-        if (previousFailed) {
-          System.err.println("")
-        }
-      }
+  @Override
+  void beforeSuite(TestDescriptor suite) {
+    if (suite.name.startsWith("Test Run") || suite.name.startsWith("Gradle Worker")) return
 
-      afterTest { descriptor, result ->
-        previousFailed = false
-        def executionTime = (result.endTime - result.startTime) / 1000
-        println("    ${resultIndicator(result)}$TestHelperANSI.COLOR.ANSI_RESET $descriptor.name $TestHelperANSI.COLOR.ANSI_YELLOW($executionTime seconds)$TestHelperANSI.COLOR.ANSI_RESET")
+    if (suite.parent != null && suite.className != null) {
+      println(TestHelperANSI.COLOR.ANSI_BOLD_WHITE + suite.name + TestHelperANSI.COLOR.ANSI_RESET)
+    }
+  }
 
-        if (result.failedTestCount > 0) {
-          previousFailed = true
-          println('')
-          println(result.exception)
-        }
-      }
+  @Override
+  void beforeTest(TestDescriptor descriptor) {
+    if (previousFailed) {
+      System.err.println("")
+    }
+  }
 
-      afterSuite { desc, result ->
-        if (desc.parent != null && desc.className != null) {
-          println("")
-        }
+  @Override
+  void afterTest(TestDescriptor descriptor, TestResult result) {
+    previousFailed = false
+    def executionTime = (result.endTime - result.startTime) / 1000
+    println("    ${resultIndicator(result)}$TestHelperANSI.COLOR.ANSI_RESET $descriptor.name $TestHelperANSI.COLOR.ANSI_YELLOW($executionTime seconds)$TestHelperANSI.COLOR.ANSI_RESET")
 
-        if (!desc.parent) { // will match the outermost suite
-          def failStyle = TestHelperANSI.COLOR.ANSI_RED
-          def skipStyle = TestHelperANSI.COLOR.ANSI_YELLOW
-          def summaryStyle = summaryStyle(result)
+    if (result.failedTestCount > 0) {
+      previousFailed = true
+      println('')
+      println(result.exception)
+    }
+  }
 
-          if (result.failedTestCount > 0) {
-            failStyle = TestHelperANSI.COLOR.ANSI_RED
-          }
-          if (result.skippedTestCount > 0) {
-            skipStyle = TestHelperANSI.COLOR.ANSI_YELLOW
-          }
+  @Override
+  void afterSuite(TestDescriptor desc, TestResult result) {
+    if (desc.parent != null && desc.className != null) {
+      println("")
+    }
 
+    if (!desc.parent) { // will match the outermost suite
+      def failStyle = TestHelperANSI.COLOR.ANSI_RED
+      def skipStyle = TestHelperANSI.COLOR.ANSI_YELLOW
+      def summaryStyle = summaryStyle(result)
 
-          println("--------------------------------------------------------------------------")
-          println("Results: $summaryStyle$result.resultType$TestHelperANSI.COLOR.ANSI_RESET ($result.testCount tests, $TestHelperANSI.COLOR.ANSI_GREEN$result.successfulTestCount passed$TestHelperANSI.COLOR.ANSI_RESET, $failStyle$result.failedTestCount failed$TestHelperANSI.COLOR.ANSI_RESET, $skipStyle$result.skippedTestCount skipped$TestHelperANSI.COLOR.ANSI_RESET)")
-          println("--------------------------------------------------------------------------")
-        }
-      }
+      println("--------------------------------------------------------------------------")
+      println("Results: $summaryStyle$result.resultType$TestHelperANSI.COLOR.ANSI_RESET ($result.testCount tests, $TestHelperANSI.COLOR.ANSI_GREEN$result.successfulTestCount passed$TestHelperANSI.COLOR.ANSI_RESET, $failStyle$result.failedTestCount failed$TestHelperANSI.COLOR.ANSI_RESET, $skipStyle$result.skippedTestCount skipped$TestHelperANSI.COLOR.ANSI_RESET)")
+      println("--------------------------------------------------------------------------")
+    }
+  }
+
+  private static String summaryStyle(TestResult result) {
+    switch (result.resultType) {
+      case TestResult.ResultType.SUCCESS:
+        return TestHelperANSI.COLOR.ANSI_GREEN
+      case TestResult.ResultType.FAILURE:
+        return TestHelperANSI.COLOR.ANSI_RED
+      default:
+        return TestHelperANSI.COLOR.ANSI_WHITE
+    }
+  }
+
+  private static String resultIndicator(TestResult result) {
+    if (result.failedTestCount > 0) {
+      return TestHelperANSI.COLOR.ANSI_RED + TestHelperANSI.SYMBOLS.X_MARK
+    } else if (result.skippedTestCount > 0) {
+      return TestHelperANSI.COLOR.ANSI_YELLOW + TestHelperANSI.SYMBOLS.NEUTRAL_FACE
+    } else {
+      return TestHelperANSI.COLOR.ANSI_GREEN + TestHelperANSI.SYMBOLS.CHECK_MARK
     }
   }
 }
-
-private static String summaryStyle(result) {
-  def summaryStyle = TestHelperANSI.COLOR.ANSI_WHITE
-  switch (result.resultType) {
-    case TestResult.ResultType.SUCCESS:
-      summaryStyle = TestHelperANSI.COLOR.ANSI_GREEN
-      break
-    case TestResult.ResultType.FAILURE:
-      summaryStyle = TestHelperANSI.COLOR.ANSI_RED
-      break
-  }
-  summaryStyle
-}
-
-private static String resultIndicator(result) {
-  def indicator
-
-  if (result.failedTestCount > 0) {
-    indicator = TestHelperANSI.COLOR.ANSI_RED + TestHelperANSI.SYMBOLS.X_MARK
-  } else if (result.skippedTestCount > 0) {
-    indicator = TestHelperANSI.COLOR.ANSI_YELLOW + TestHelperANSI.SYMBOLS.NEUTRAL_FACE
-  } else {
-    indicator = TestHelperANSI.COLOR.ANSI_GREEN + TestHelperANSI.SYMBOLS.CHECK_MARK
-  }
-  indicator
-}
-
