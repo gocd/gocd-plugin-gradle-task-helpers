@@ -125,10 +125,14 @@ class ReleaseTask extends DefaultTask {
       tag_name        : "v${tagName}".toString(),
       target_commitish: git.gitRevision().toString(),
       name            : "${gocdPlugin.prerelease ? 'Experimental: ' : ''}${gocdPlugin.fullVersion(git)}".toString(),
-      body            : """\n$changelogHeader\n\n${changeLog}\n\n${
-        supportedGoCDVersionNote
-        checksumNote
-      }""".stripIndent().trim().toString(),
+      body            : """\
+                          |${changelogHeader}
+                          |
+                          |${changeLog}
+                          |
+                          |${supportedGoCDVersionNote}
+                          |
+                          |${checksumNote}""".stripMargin().toString(),
       prerelease      : gocdPlugin.prerelease,
       draft           : gocdPlugin.prerelease && gocdPlugin.prereleaseDryrun,
     ]
